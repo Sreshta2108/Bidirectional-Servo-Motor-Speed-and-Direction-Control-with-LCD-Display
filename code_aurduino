@@ -1,0 +1,57 @@
+#include <Servo.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+Servo motor;
+LiquidCrystal_I2C lcd(0x27,16,2);
+
+const int potPin = A0;
+const int btnFwd = 2;
+const int btnRev = 3;
+
+int direction = 1; // 1 = forward, -1 = reverse
+
+void setup() {
+  motor.attach(9);
+  pinMode(btnFwd, INPUT_PULLUP);
+  pinMode(btnRev, INPUT_PULLUP);
+
+  lcd.init();
+  lcd.backlight();
+  Serial.begin(9600);
+}
+
+void loop() {
+  // Read direction buttons
+  if(digitalRead(btnFwd) == LOW) direction = 1;
+  if(digitalRead(btnRev) == LOW) direction = -1;
+
+  // Read potentiometer for target
+  int targetAngle = map(analogRead(potPin), 0, 1023, 0, 180);
+
+  // Closed-loop feedback
+  int currentAngle = motor.read(); 
+  int servoAngle = currentAngle + (targetAngle - currentAngle) / 2; 
+
+  // Apply direction
+  if(direction == -1) servoAngle = 180 - servoAngle;
+
+  motor.write(servoAngle);
+
+  // LCD display
+  lcd.setCursor(0,0);
+  lcd.print("Dir:");
+  lcd.print(direction == 1 ? "FWD " : "REV ");
+  lcd.setCursor(0,1);
+  lcd.print("Angle:");
+  lcd.print(servoAngle);
+  lcd.print("   ");
+
+  // Serial output
+  Serial.print("Target:");
+  Serial.print(targetAngle);
+  Serial.print(" Current:");
+  Serial.println(servoAngle);
+
+  delay(50);
+}
